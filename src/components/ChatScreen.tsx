@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, Send, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, Send, MoreHorizontal, Loader } from 'lucide-react';
 import { Screen, ChatMessage } from '../types';
-import { getBotResponse } from '../utils/chatBot';
+import { api } from '../services/api';
 import { getRandomQuote } from '../data/quotes';
 
 interface ChatScreenProps {
@@ -9,22 +9,47 @@ interface ChatScreenProps {
 }
 
 const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '1',
-      text: 'Hello! How can I assist you today?',
-      sender: 'bot',
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const todayQuote = getRandomQuote();
 
   useEffect(() => {
+    loadChatHistory();
+  }, []);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const loadChatHistory = async () => {
+    try {
+      setLoading(true);
+      const history = await api.getChatHistory();
+      const formattedMessages: ChatMessage[] = history.map((msg: any) => ({
+        id: msg.id.toString(),
+        text: msg.message,
+        sender: msg.sender,
+        timestamp: new Date(msg.created_at),
+      }));
+      setMessages(formattedMessages);
+    } catch (error) {
+      console.error('Error loading chat history:', error);
+      // Add welcome message if history fails to load
+      setMessages([
+        {
+          id: '1',
+          text: 'Hello! How can I assist you today?',
+          sender: 'bot',
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const sendMessage = async (text: string) => {
     if (!text.trim()) return;
@@ -40,24 +65,45 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
     setInputText('');
     setIsTyping(true);
 
-    // Simulate bot response delay
-    setTimeout(() => {
-      const botResponse = getBotResponse(text.trim());
+    try {
+      const response = await api.sendMessage(text.trim());
       const botMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        text: botResponse,
+        id: response.message_id.toString(),
+        text: response.response,
         sender: 'bot',
         timestamp: new Date(),
       };
 
       setMessages(prev => [...prev, botMessage]);
+      await api.trackProgress('chat_session', { messages_count: messages.length + 2 });
+    } catch (error) {
+      console.error('Error sending message:', error);
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        text: 'Sorry, I encountered an error. Please try again.',
+        sender: 'bot',
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
       setIsTyping(false);
-    }, 1000);
+    }
   };
 
   const handleQuickAction = (action: string) => {
     sendMessage(action);
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading chat...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
@@ -69,9 +115,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
         >
           <ArrowLeft className="w-6 h-6 text-gray-600" />
         </button>
-        
-        <h1 className="text-lg font-semibold text-gray-800">EduBot Chat</h1>
-        
+
+        <h1 className="text-lg font-semibold text-gray-800">EduPathAI Chat</h1>
+
         <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
           <MoreHorizontal className="w-6 h-6 text-gray-600" />
         </button>

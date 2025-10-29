@@ -21,10 +21,14 @@ export interface AppSettings {
 }
 
 export interface QuizQuestion {
-  id: string;
+  id?: string;  // For compatibility with old code
+  question_id: string;
   question: string;
   options: string[];
-  type: 'single' | 'multiple' | 'rating';
+  type?: 'single' | 'multiple' | 'rating';  // For compatibility with old code
+  question_type: 'single' | 'multiple' | 'rating';
+  category?: string;
+  order?: number;
 }
 
 export interface QuizAnswer {

@@ -1,15 +1,37 @@
-import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Briefcase, Heart, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, BookOpen, Briefcase, Heart, Search, Loader } from 'lucide-react';
 import { Screen, Tip } from '../types';
-import { tips } from '../data/tipsData';
+import { api } from '../services/api';
 
 interface TipsScreenProps {
   onNavigate: (screen: Screen) => void;
 }
 
 const TipsScreen: React.FC<TipsScreenProps> = ({ onNavigate }) => {
+  const [tips, setTips] = useState<Tip[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'academic' | 'career' | 'mental-health'>('all');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    fetchTips();
+  }, [selectedCategory]);
+
+  const fetchTips = async () => {
+    try {
+      setLoading(true);
+      const category = selectedCategory === 'all' ? undefined : selectedCategory;
+      const fetchedTips = await api.getTips(category);
+      setTips(fetchedTips);
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching tips:', err);
+      setError('Failed to load tips. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const categories = [
     { id: 'all', label: 'All Tips', icon: BookOpen, color: 'bg-blue-500' },
@@ -19,12 +41,41 @@ const TipsScreen: React.FC<TipsScreenProps> = ({ onNavigate }) => {
   ];
 
   const filteredTips = tips.filter(tip => {
-    const matchesCategory = selectedCategory === 'all' || tip.category === selectedCategory;
-    const matchesSearch = tip.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         tip.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         tip.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
-    return matchesCategory && matchesSearch;
+    if (!searchTerm) return true;
+    const searchLower = searchTerm.toLowerCase();
+    return tip.title.toLowerCase().includes(searchLower) ||
+           tip.content.toLowerCase().includes(searchLower) ||
+           tip.tags.some(tag => tag.toLowerCase().includes(searchLower));
   });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading tips...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="text-6xl mb-4">😕</div>
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">Oops!</h2>
+          <p className="text-gray-600 mb-6">{error}</p>
+          <button
+            onClick={() => onNavigate('welcome')}
+            className="bg-blue-600 text-white py-3 px-6 rounded-full font-semibold hover:bg-blue-700"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">

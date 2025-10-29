@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, AuthState } from '../types';
+import { api } from '../services/api';
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<boolean>;
@@ -30,19 +31,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   useEffect(() => {
     // Check for existing session on app load
-    const savedUser = localStorage.getItem('edupath_user');
-    if (savedUser) {
-      try {
-        const user = JSON.parse(savedUser);
-        setAuthState({
-          user,
-          isAuthenticated: true,
-          isLoading: false,
+    const token = localStorage.getItem('edupath_token');
+    if (token) {
+      // Validate token by fetching user
+      api.getCurrentUser()
+        .then(user => {
+          setAuthState({
+            user: {
+              id: user.id.toString(),
+              email: user.email,
+              name: user.name,
+              createdAt: new Date(user.created_at),
+            },
+            isAuthenticated: true,
+            isLoading: false,
+          });
+        })
+        .catch(() => {
+          localStorage.removeItem('edupath_token');
+          localStorage.removeItem('edupath_user');
+          setAuthState(prev => ({ ...prev, isLoading: false }));
         });
-      } catch (error) {
-        localStorage.removeItem('edupath_user');
-        setAuthState(prev => ({ ...prev, isLoading: false }));
-      }
     } else {
       setAuthState(prev => ({ ...prev, isLoading: false }));
     }
@@ -50,19 +59,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setAuthState(prev => ({ ...prev, isLoading: true }));
-    
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Simple validation (in real app, this would be server-side)
-    if (email && password.length >= 6) {
+
+    try {
+      const response = await api.login(email, password);
+      localStorage.setItem('edupath_token', response.access_token);
+
+      // Get user profile
+      const userProfile = await api.getCurrentUser();
       const user: User = {
-        id: Date.now().toString(),
-        email,
-        name: email.split('@')[0],
-        createdAt: new Date(),
+        id: userProfile.id.toString(),
+        email: userProfile.email,
+        name: userProfile.name,
+        createdAt: new Date(userProfile.created_at),
       };
-      
+
       localStorage.setItem('edupath_user', JSON.stringify(user));
       setAuthState({
         user,
@@ -70,41 +80,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         isLoading: false,
       });
       return true;
+    } catch (error) {
+      console.error('Login error:', error);
+      setAuthState(prev => ({ ...prev, isLoading: false }));
+      return false;
     }
-    
-    setAuthState(prev => ({ ...prev, isLoading: false }));
-    return false;
   };
 
   const signup = async (email: string, password: string, name: string): Promise<boolean> => {
     setAuthState(prev => ({ ...prev, isLoading: true }));
-    
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Simple validation
-    if (email && password.length >= 6 && name.trim()) {
-      const user: User = {
-        id: Date.now().toString(),
-        email,
-        name: name.trim(),
-        createdAt: new Date(),
-      };
-      
-      localStorage.setItem('edupath_user', JSON.stringify(user));
-      setAuthState({
-        user,
-        isAuthenticated: true,
-        isLoading: false,
-      });
-      return true;
+
+    try {
+      const userProfile = await api.signup(email, password, name);
+
+      // Auto-login after signup
+      const loginSuccess = await login(email, password);
+      return loginSuccess;
+    } catch (error) {
+      console.error('Signup error:', error);
+      setAuthState(prev => ({ ...prev, isLoading: false }));
+      return false;
     }
-    
-    setAuthState(prev => ({ ...prev, isLoading: false }));
-    return false;
   };
 
   const logout = () => {
+    localStorage.removeItem('edupath_token');
     localStorage.removeItem('edupath_user');
     setAuthState({
       user: null,
