@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, ArrowRight, Loader } from 'lucide-react';
 import { Screen, QuizQuestion, QuizAnswer } from '../types';
-import { quizQuestions } from '../data/quizData';
-import { generateRecommendation } from '../utils/recommendationEngine';
+import { api } from '../services/api';
 
 interface QuizScreenProps {
   onNavigate: (screen: Screen) => void;
@@ -10,31 +9,81 @@ interface QuizScreenProps {
 }
 
 const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) => {
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswer[]>([]);
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [subjectRatings, setSubjectRatings] = useState<Record<string, number>>({});
 
-  const currentQuestion = quizQuestions[currentQuestionIndex];
-  const isLastQuestion = currentQuestionIndex === quizQuestions.length - 1;
-  const progress = ((currentQuestionIndex + 1) / quizQuestions.length) * 100;
+  useEffect(() => {
+    fetchQuestions();
+  }, []);
 
-  const handleNext = () => {
+  const fetchQuestions = async () => {
+    try {
+      setLoading(true);
+      const fetchedQuestions = await api.getQuizQuestions();
+      setQuestions(fetchedQuestions);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load quiz questions. Please try again.');
+      console.error('Error fetching questions:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading quiz questions...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="text-6xl mb-4">😕</div>
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">Oops!</h2>
+          <p className="text-gray-600 mb-6">{error || 'No questions available.'}</p>
+          <button
+            onClick={() => onNavigate('welcome')}
+            className="bg-blue-600 text-white py-3 px-6 rounded-full font-semibold hover:bg-blue-700"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const currentQuestion = questions[currentQuestionIndex];
+  const isLastQuestion = currentQuestionIndex === questions.length - 1;
+  const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
+
+  const handleNext = async () => {
     let newAnswer: QuizAnswer;
 
-    if (currentQuestion.type === 'rating') {
-      // Check if all subjects are rated
+    if (currentQuestion.question_type === 'rating') {
       const allRated = currentQuestion.options.every(subject => subjectRatings[subject] > 0);
       if (!allRated) return;
 
       newAnswer = {
-        questionId: currentQuestion.id,
+        questionId: currentQuestion.question_id,
         answer: { ...subjectRatings },
       };
     } else {
       if (!selectedOption) return;
       newAnswer = {
-        questionId: currentQuestion.id,
+        questionId: currentQuestion.question_id,
         answer: selectedOption,
       };
     }
@@ -43,8 +92,16 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
     setAnswers(updatedAnswers);
 
     if (isLastQuestion) {
-      const recommendation = generateRecommendation(updatedAnswers);
-      onQuizComplete(updatedAnswers, recommendation);
+      try {
+        setSubmitting(true);
+        const result = await api.submitQuiz(updatedAnswers);
+        await api.trackProgress('quiz_completed', { result_id: result.id });
+        onQuizComplete(updatedAnswers, result.recommendation);
+      } catch (err) {
+        console.error('Error submitting quiz:', err);
+        setError('Failed to submit quiz. Please try again.');
+        setSubmitting(false);
+      }
     } else {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
       setSelectedOption('');
@@ -71,7 +128,8 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
   };
 
   const isNextEnabled = () => {
-    if (currentQuestion.type === 'rating') {
+    if (submitting) return false;
+    if (currentQuestion.question_type === 'rating') {
       return currentQuestion.options.every(subject => subjectRatings[subject] > 0);
     }
     return selectedOption !== '';
@@ -83,17 +141,18 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
       <div className="bg-white shadow-sm p-4 flex items-center justify-between">
         <button
           onClick={handleBack}
-          className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+          disabled={submitting}
+          className="p-2 rounded-full hover:bg-gray-100 transition-colors disabled:opacity-50"
         >
           <ArrowLeft className="w-6 h-6 text-gray-600" />
         </button>
-        
+
         <div className="text-center">
           <span className="text-lg font-semibold text-gray-800">
-            {currentQuestionIndex + 1} of {quizQuestions.length}
+            {currentQuestionIndex + 1} of {questions.length}
           </span>
         </div>
-        
+
         <div className="w-10" /> {/* Spacer */}
       </div>
 
@@ -124,7 +183,7 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
         </div>
 
         {/* Rating Questions */}
-        {currentQuestion.type === 'rating' ? (
+        {currentQuestion.question_type === 'rating' ? (
           <div className="space-y-4 mb-8">
             {currentQuestion.options.map((subject, index) => (
               <div key={index} className="bg-gray-50 rounded-xl p-4">
@@ -200,8 +259,17 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
               : 'bg-gray-300 cursor-not-allowed'
           }`}
         >
-          {isLastQuestion ? 'Get Recommendation' : 'Next'}
-          <ArrowRight className="w-5 h-5 ml-2" />
+          {submitting ? (
+            <>
+              <Loader className="w-5 h-5 mr-2 animate-spin" />
+              Getting AI Recommendation...
+            </>
+          ) : (
+            <>
+              {isLastQuestion ? 'Get AI Recommendation' : 'Next'}
+              <ArrowRight className="w-5 h-5 ml-2" />
+            </>
+          )}
         </button>
       </div>
     </div>
