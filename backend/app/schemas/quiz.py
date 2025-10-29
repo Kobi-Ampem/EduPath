@@ -36,8 +36,11 @@ class QuizSubmission(BaseModel):
 
 class QuizResultResponse(BaseModel):
     id: int
+    user_id: int  # Include user_id for easy access
     recommendation: str
-    confidence_score: Optional[int]
+    confidence_score: Optional[int]  # Combined score
+    similarity_score: Optional[int]  # TF-IDF similarity score
+    ai_confidence: Optional[int]  # AI's confidence score
     reasoning: Optional[str]
     created_at: datetime
 

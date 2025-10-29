@@ -42,7 +42,7 @@ pip install -r requirements.txt
 Create a MySQL database:
 
 ```sql
-CREATE DATABASE edupath_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE edupath;
 ```
 
 ### 3. Environment Configuration
@@ -57,15 +57,17 @@ Edit `.env` with your settings:
 
 ```env
 # Database Configuration
-DATABASE_URL=mysql+pymysql://your_username:your_password@localhost:3306/edupath_db
+DATABASE_URL=mysql+pymysql://your_username:your_password@localhost:3306/edupath
 
 # Security (generate a secure random key)
+run key.py to generate your key 
 SECRET_KEY=your-secret-key-here-use-openssl-rand-hex-32
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 
-# OpenAI API
-OPENAI_API_KEY=your-openai-api-key
+get your api jkey from google ai studio 
+GOOGLE_API_KEY = xxxx
+
 
 # CORS Origins
 CORS_ORIGINS=http://localhost:5173,http://localhost:3000
@@ -74,10 +76,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 ENVIRONMENT=development
 ```
 
-To generate a secure SECRET_KEY:
-```bash
-openssl rand -hex 32
-```
+
 
 ### 4. Run Database Migrations
 

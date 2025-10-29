@@ -31,7 +31,9 @@ class QuizResult(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("user.id"), nullable=False)
     recommendation = Column(String(255), nullable=False)  # Recommended program
-    confidence_score = Column(Integer)  # 0-100
+    confidence_score = Column(Integer)  # 0-100 (combined AI + similarity)
+    similarity_score = Column(Integer)  # 0-100 (TF-IDF cosine similarity)
+    ai_confidence = Column(Integer)  # 0-100 (AI's confidence)
     reasoning = Column(Text)  # AI-generated reasoning
     created_at = Column(DateTime, default=datetime.utcnow)
 
