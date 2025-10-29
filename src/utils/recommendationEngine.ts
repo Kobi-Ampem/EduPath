@@ -2,7 +2,7 @@ import { QuizAnswer } from '../types';
 
 export const generateRecommendation = (answers: QuizAnswer[]): string => {
   const answerMap = answers.reduce((acc, answer) => {
-    acc[answer.questionId] = answer.answer;
+    acc[answer.question_id] = answer.answer;
     return acc;
   }, {} as Record<string, string | string[] | Record<string, number>>);
 

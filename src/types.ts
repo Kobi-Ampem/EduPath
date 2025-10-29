@@ -32,7 +32,7 @@ export interface QuizQuestion {
 }
 
 export interface QuizAnswer {
-  questionId: string;
+  question_id: string;
   answer: string | string[] | Record<string, number>;
 }
 

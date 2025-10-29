@@ -77,13 +77,13 @@ const QuizScreen: React.FC<QuizScreenProps> = ({ onNavigate, onQuizComplete }) =
       if (!allRated) return;
 
       newAnswer = {
-        questionId: currentQuestion.question_id,
+        question_id: currentQuestion.question_id,
         answer: { ...subjectRatings },
       };
     } else {
       if (!selectedOption) return;
       newAnswer = {
-        questionId: currentQuestion.question_id,
+        question_id: currentQuestion.question_id,
         answer: selectedOption,
       };
     }

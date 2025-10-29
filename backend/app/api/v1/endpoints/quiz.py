@@ -43,14 +43,16 @@ def submit_quiz(
         for ans in submission.answers
     ]
 
-    # Get AI recommendation
+    # Get AI recommendation with TF-IDF similarity scoring
     ai_result = AIService.generate_recommendation(answers_data)
 
-    # Create quiz result
+    # Create quiz result with all scoring metrics
     quiz_result = QuizResult(
         user_id=current_user.id,
         recommendation=ai_result['recommendation'],
         confidence_score=ai_result.get('confidence_score'),
+        similarity_score=int(ai_result.get('similarity_score', 0)),
+        ai_confidence=ai_result.get('ai_confidence'),
         reasoning=ai_result.get('reasoning')
     )
     db.add(quiz_result)

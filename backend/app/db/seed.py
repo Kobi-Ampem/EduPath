@@ -3,6 +3,7 @@ Database seeding script to populate initial data
 """
 from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
+from app.db.base import Base  # Import all models through base
 from app.models.quiz import QuizQuestion
 from app.models.tip import Tip
 
