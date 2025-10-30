@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SettingsProvider } from './contexts/SettingsContext';
 import AuthScreen from './components/AuthScreen';
@@ -13,7 +13,7 @@ import { Screen } from './types';
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<Screen>('welcome');
-  const [quizData, setQuizData] = useState({});
+  const [, setQuizData] = useState({});
   const [recommendation, setRecommendation] = useState('');
 
   const navigateToScreen = (screen: Screen) => {
@@ -43,7 +43,7 @@ function AppContent() {
         return (
           <QuizScreen
             onNavigate={navigateToScreen}
-            onQuizComplete={(data, result) => {
+            onQuizComplete={(data: any, result: any) => {
               setQuizData(data);
               setRecommendation(result);
               navigateToScreen('results');
