@@ -24,6 +24,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+venv/
+.claude
 
 # Backend ignores
 backend/.env

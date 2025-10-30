@@ -9,10 +9,12 @@ import {
   BookOpen,
   Target,
   HelpCircle,
+  Loader,
 } from "lucide-react";
+import { chatAPI, progressAPI } from "../services/api";
 
 interface Message {
-  id: string;
+  id: string | number;
   text: string;
   sender: "user" | "bot";
   timestamp: Date;
@@ -27,17 +29,60 @@ interface QuickAction {
 }
 
 const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      text: "Hello! I'm your EduPath AI assistant. I'm here to help you with career guidance, educational advice, and answer any questions about your future. How can I assist you today?",
-      sender: "bot",
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [streamingMessage, setStreamingMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Load chat history on mount
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        setLoading(true);
+        const history = await chatAPI.getHistory();
+
+        // Convert backend format to frontend format
+        const formattedMessages: Message[] = history.map((msg: any) => ({
+          id: msg.id,
+          text: msg.message,
+          sender: msg.sender as "user" | "bot",
+          timestamp: new Date(msg.created_at),
+        }));
+
+        setMessages(formattedMessages);
+
+        // Add welcome message if no history
+        if (formattedMessages.length === 0) {
+          setMessages([
+            {
+              id: "welcome",
+              text: "Hello! I'm your EduPath AI assistant powered by Gemini 2.0 Flash. I'm here to help you with career guidance, educational advice, and answer any questions about your future. How can I assist you today?",
+              sender: "bot",
+              timestamp: new Date(),
+            },
+          ]);
+        }
+      } catch (err: any) {
+        console.error("Failed to load chat history:", err);
+        // Show welcome message anyway
+        setMessages([
+          {
+            id: "welcome",
+            text: "Hello! I'm your EduPath AI assistant powered by Gemini 2.0 Flash. I'm here to help you with career guidance, educational advice, and answer any questions about your future. How can I assist you today?",
+            sender: "bot",
+            timestamp: new Date(),
+          },
+        ]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadHistory();
+  }, []);
 
   const quickActions: QuickAction[] = [
     {
@@ -72,79 +117,15 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
-
-  const generateBotResponse = (userMessage: string): string => {
-    const message = userMessage.toLowerCase();
-
-    // Career-related responses
-    if (
-      message.includes("career") ||
-      message.includes("job") ||
-      message.includes("profession")
-    ) {
-      return "Great question! Career choice is one of the most important decisions you'll make. Based on your interests and skills, I'd recommend exploring careers that align with your strengths. Have you taken our assessment quiz? It can provide personalized career recommendations. You can also browse our careers page to see various opportunities available in Ghana.";
-    }
-
-    // Education-related responses
-    if (
-      message.includes("study") ||
-      message.includes("subject") ||
-      message.includes("school") ||
-      message.includes("education")
-    ) {
-      return "Education is the foundation of your future success! For JHS students, I recommend focusing on core subjects like Mathematics, English, Integrated Science, and Social Studies. These subjects open doors to many career paths. If you're struggling with any subject, consider seeking help from teachers or forming study groups. What specific subject would you like help with?";
-    }
-
-    // Quiz-related responses
-    if (
-      message.includes("quiz") ||
-      message.includes("assessment") ||
-      message.includes("results")
-    ) {
-      return "Our assessment quiz is designed to help you discover careers that match your interests, skills, and personality. It asks 10 carefully crafted questions and provides personalized recommendations with match percentages. The results include salary ranges, required education, job locations in Ghana, and growth prospects. Would you like to take the quiz or need help understanding your results?";
-    }
-
-    // Technology-related responses
-    if (
-      message.includes("technology") ||
-      message.includes("computer") ||
-      message.includes("software") ||
-      message.includes("programming")
-    ) {
-      return "Technology is a rapidly growing field in Ghana! Careers in tech include software development, data analysis, cybersecurity, and digital marketing. These careers often offer good salaries and remote work opportunities. To get started, consider learning programming languages like Python or JavaScript, and explore our technology careers section for more details.";
-    }
-
-    // Healthcare-related responses
-    if (
-      message.includes("health") ||
-      message.includes("doctor") ||
-      message.includes("nurse") ||
-      message.includes("medical")
-    ) {
-      return "Healthcare is a noble and rewarding field! In Ghana, healthcare professionals are in high demand. Career options include becoming a doctor, nurse, pharmacist, or medical technician. These careers require strong science backgrounds and compassion for helping others. The field offers job security and the satisfaction of making a difference in people's lives.";
-    }
-
-    // General encouragement
-    if (
-      message.includes("help") ||
-      message.includes("confused") ||
-      message.includes("lost") ||
-      message.includes("don't know")
-    ) {
-      return "It's completely normal to feel uncertain about your future at this stage! Many successful people didn't know exactly what they wanted to do at your age. The key is to explore your interests, try new things, and keep learning. Start by taking our assessment quiz, exploring different careers, and talking to people in fields that interest you. What specific area would you like to explore first?";
-    }
-
-    // Default response
-    return "That's an interesting question! I'm here to help you navigate your educational and career journey. Whether you need advice on subjects, career choices, or general guidance, I'm ready to assist. You can also explore our careers page, take the assessment quiz, or ask me about specific topics. What would you like to know more about?";
-  };
+  }, [messages, streamingMessage]);
 
   const handleSendMessage = async () => {
     if (!inputText.trim()) return;
 
+    const messageText = inputText;
     const userMessage: Message = {
-      id: Date.now().toString(),
-      text: inputText,
+      id: `user-${Date.now()}`,
+      text: messageText,
       sender: "user",
       timestamp: new Date(),
     };
@@ -152,19 +133,50 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
     setMessages((prev) => [...prev, userMessage]);
     setInputText("");
     setIsTyping(true);
+    setStreamingMessage("");
 
-    // Simulate AI response delay
-    setTimeout(() => {
-      const botResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        text: generateBotResponse(inputText),
-        sender: "bot",
-        timestamp: new Date(),
-      };
+    // Track full message outside of state to avoid closure issues
+    let fullMessage = "";
 
-      setMessages((prev) => [...prev, botResponse]);
-      setIsTyping(false);
-    }, 1500);
+    // Use streaming API
+    chatAPI.sendMessageStream(
+      messageText,
+      (chunk) => {
+        // Append chunk to full message
+        fullMessage += chunk;
+        setStreamingMessage(fullMessage);
+      },
+      async (messageId) => {
+        // Streaming complete, add full message
+        const botMessage: Message = {
+          id: messageId,
+          text: fullMessage,
+          sender: "bot",
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, botMessage]);
+        setStreamingMessage("");
+        setIsTyping(false);
+
+        // Track chat session
+        try {
+          await progressAPI.trackProgress("chat_session", {
+            message_count: messages.length + 2, // +2 for user message and bot response
+            user_message: messageText.substring(0, 100), // First 100 chars
+          });
+        } catch (progressErr) {
+          console.error("Failed to track chat progress:", progressErr);
+        }
+      },
+      (error) => {
+        // Error occurred
+        console.error("Streaming error:", error);
+        setIsTyping(false);
+        setStreamingMessage("");
+        setError("Failed to get response. Please try again.");
+        setTimeout(() => setError(null), 3000);
+      }
+    );
   };
 
   const handleQuickAction = (action: string) => {
@@ -182,6 +194,17 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#E8E7E6] via-[#E8E7E6]/80 to-[#E8E7E6]/60 flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 text-[#16465B] animate-spin mx-auto mb-4" />
+          <p className="text-xl text-[#16465B]">Loading chat...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#E8E7E6] via-[#E8E7E6]/80 to-[#E8E7E6]/60">
       {/* Header */}
@@ -197,7 +220,7 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
                   EduPath AI Assistant
                 </h1>
                 <p className="text-sm text-[#16465B]/70">
-                  Your career guidance companion
+                  Powered by Gemini 2.0 Flash
                 </p>
               </div>
             </div>
@@ -211,6 +234,15 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
           </div>
         </div>
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="max-w-4xl mx-auto px-4 py-2">
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+            <p className="text-red-600 text-sm">{error}</p>
+          </div>
+        </div>
+      )}
 
       <div className="max-w-4xl mx-auto px-4 py-6">
         {/* Quick Actions */}
@@ -285,8 +317,25 @@ const Chat = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
               </div>
             ))}
 
+            {/* Streaming Message */}
+            {streamingMessage && (
+              <div className="flex justify-start">
+                <div className="flex items-start space-x-2 max-w-xs md:max-w-md">
+                  <div className="w-8 h-8 rounded-full bg-white/50 flex items-center justify-center flex-shrink-0">
+                    <Bot className="w-4 h-4 text-[#16465B]" />
+                  </div>
+                  <div className="bg-white/50 text-[#16465B] rounded-2xl px-4 py-2">
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                      {streamingMessage}
+                      <span className="inline-block w-2 h-4 bg-[#16465B] ml-1 animate-pulse"></span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Typing Indicator */}
-            {isTyping && (
+            {isTyping && !streamingMessage && (
               <div className="flex justify-start">
                 <div className="flex items-start space-x-2 max-w-xs md:max-w-md">
                   <div className="w-8 h-8 rounded-full bg-white/50 flex items-center justify-center flex-shrink-0">

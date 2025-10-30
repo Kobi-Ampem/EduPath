@@ -8,27 +8,30 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import { authAPI, userAPI } from "../services/api";
+
+interface User {
+  id: number;
+  email: string;
+  name: string;
+}
 
 interface SignUpProps {
   onNavigate: (page: string) => void;
+  onLoginSuccess?: (user: User) => void;
 }
 
-const SignUp = ({ onNavigate }: SignUpProps) => {
+const SignUp = ({ onNavigate, onLoginSuccess }: SignUpProps) => {
   const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
+    name: "",
     email: "",
     password: "",
     confirmPassword: "",
-    grade: "",
-    school: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
-
-  const grades = ["JHS 1", "JHS 2", "JHS 3", "Others"];
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -41,12 +44,8 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.firstName.trim()) {
-      newErrors.firstName = "First name is required";
-    }
-
-    if (!formData.lastName.trim()) {
-      newErrors.lastName = "Last name is required";
+    if (!formData.name.trim()) {
+      newErrors.name = "Full name is required";
     }
 
     if (!formData.email) {
@@ -67,14 +66,6 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
       newErrors.confirmPassword = "Passwords do not match";
     }
 
-    if (!formData.grade) {
-      newErrors.grade = "Please select your grade level";
-    }
-
-    if (!formData.school.trim()) {
-      newErrors.school = "School name is required";
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -86,12 +77,32 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
 
     setIsLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      // For demo purposes, just redirect to home
+    try {
+      // Create account
+      const user = await authAPI.signup({
+        email: formData.email,
+        name: formData.name,
+        password: formData.password,
+      });
+
+      // Auto-login after signup
+      await authAPI.login(formData.email, formData.password);
+
+      // Fetch user data
+      const userData = await userAPI.getMe();
+
+      // Call success callback with user data
+      if (onLoginSuccess) {
+        onLoginSuccess(userData);
+      }
+
+      // Redirect to home
       onNavigate("home");
-    }, 1500);
+    } catch (error: any) {
+      setIsLoading(false);
+      const errorMessage = error.response?.data?.detail || "An error occurred during signup";
+      setErrors({ submit: errorMessage });
+    }
   };
 
   return (
@@ -121,53 +132,28 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Name Fields */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-[#16465B] mb-2">
-                  First Name
-                </label>
+            {/* Name Field */}
+            <div>
+              <label className="block text-sm font-medium text-[#16465B] mb-2">
+                Full Name
+              </label>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#16465B]/60 w-5 h-5" />
                 <input
                   type="text"
-                  value={formData.firstName}
-                  onChange={(e) =>
-                    handleInputChange("firstName", e.target.value)
-                  }
-                  className={`w-full px-3 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#16465B]/50 ${
-                    errors.firstName
+                  value={formData.name}
+                  onChange={(e) => handleInputChange("name", e.target.value)}
+                  className={`w-full pl-10 pr-4 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#16465B]/50 ${
+                    errors.name
                       ? "border-red-500 bg-red-50"
                       : "border-[#16465B]/20 bg-white/50"
                   }`}
-                  placeholder="First name"
+                  placeholder="Enter your full name"
                 />
-                {errors.firstName && (
-                  <p className="text-red-500 text-sm mt-1">
-                    {errors.firstName}
-                  </p>
-                )}
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-[#16465B] mb-2">
-                  Last Name
-                </label>
-                <input
-                  type="text"
-                  value={formData.lastName}
-                  onChange={(e) =>
-                    handleInputChange("lastName", e.target.value)
-                  }
-                  className={`w-full px-3 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#16465B]/50 ${
-                    errors.lastName
-                      ? "border-red-500 bg-red-50"
-                      : "border-[#16465B]/20 bg-white/50"
-                  }`}
-                  placeholder="Last name"
-                />
-                {errors.lastName && (
-                  <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>
-                )}
-              </div>
+              {errors.name && (
+                <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+              )}
             </div>
 
             {/* Email Field */}
@@ -191,53 +177,6 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
               </div>
               {errors.email && (
                 <p className="text-red-500 text-sm mt-1">{errors.email}</p>
-              )}
-            </div>
-
-            {/* Grade Level */}
-            <div>
-              <label className="block text-sm font-medium text-[#16465B] mb-2">
-                Grade Level
-              </label>
-              <select
-                value={formData.grade}
-                onChange={(e) => handleInputChange("grade", e.target.value)}
-                className={`w-full px-3 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#16465B]/50 ${
-                  errors.grade
-                    ? "border-red-500 bg-red-50"
-                    : "border-[#16465B]/20 bg-white/50"
-                }`}
-              >
-                <option value="">Select your grade</option>
-                {grades.map((grade) => (
-                  <option key={grade} value={grade}>
-                    {grade}
-                  </option>
-                ))}
-              </select>
-              {errors.grade && (
-                <p className="text-red-500 text-sm mt-1">{errors.grade}</p>
-              )}
-            </div>
-
-            {/* School */}
-            <div>
-              <label className="block text-sm font-medium text-[#16465B] mb-2">
-                School Name
-              </label>
-              <input
-                type="text"
-                value={formData.school}
-                onChange={(e) => handleInputChange("school", e.target.value)}
-                className={`w-full px-3 py-3 rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#16465B]/50 ${
-                  errors.school
-                    ? "border-red-500 bg-red-50"
-                    : "border-[#16465B]/20 bg-white/50"
-                }`}
-                placeholder="Enter your school name"
-              />
-              {errors.school && (
-                <p className="text-red-500 text-sm mt-1">{errors.school}</p>
               )}
             </div>
 
@@ -341,6 +280,13 @@ const SignUp = ({ onNavigate }: SignUpProps) => {
                 </button>
               </label>
             </div>
+
+            {/* Error Message */}
+            {errors.submit && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl">
+                <p className="text-red-600 text-sm">{errors.submit}</p>
+              </div>
+            )}
 
             {/* Submit Button */}
             <button

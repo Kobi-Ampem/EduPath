@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { ArrowLeft, Mail, Lock, Eye, EyeOff, User } from "lucide-react";
+import { authAPI, userAPI } from "../services/api";
+
+interface User {
+  id: number;
+  email: string;
+  name: string;
+}
 
 interface LoginProps {
   onNavigate: (page: string) => void;
+  onLoginSuccess?: (user: User) => void;
 }
 
-const Login = ({ onNavigate }: LoginProps) => {
+const Login = ({ onNavigate, onLoginSuccess }: LoginProps) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -48,12 +56,25 @@ const Login = ({ onNavigate }: LoginProps) => {
 
     setIsLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      // For demo purposes, just redirect to home
+    try {
+      // Login user
+      await authAPI.login(formData.email, formData.password);
+
+      // Fetch user data
+      const userData = await userAPI.getMe();
+
+      // Call success callback with user data
+      if (onLoginSuccess) {
+        onLoginSuccess(userData);
+      }
+
+      // Redirect to home
       onNavigate("home");
-    }, 1500);
+    } catch (error: any) {
+      setIsLoading(false);
+      const errorMessage = error.response?.data?.detail || "Invalid email or password";
+      setErrors({ submit: errorMessage });
+    }
   };
 
   return (
@@ -162,6 +183,13 @@ const Login = ({ onNavigate }: LoginProps) => {
                 Forgot password?
               </button>
             </div>
+
+            {/* Error Message */}
+            {errors.submit && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl">
+                <p className="text-red-600 text-sm">{errors.submit}</p>
+              </div>
+            )}
 
             {/* Submit Button */}
             <button
