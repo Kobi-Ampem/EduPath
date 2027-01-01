@@ -5,7 +5,7 @@ FastAPI backend for the EduPathAI career guidance application with AI-powered re
 ## Features
 
 - User authentication with JWT tokens
-- AI-powered career recommendations using OpenAI
+- AI-powered career recommendations using Google Gemini
 - Intelligent chatbot for student guidance
 - Quiz management system
 - Tips and resources management
@@ -18,7 +18,7 @@ FastAPI backend for the EduPathAI career guidance application with AI-powered re
 - **SQLAlchemy** - ORM for database operations
 - **Alembic** - Database migrations
 - **MySQL + PyMySQL** - Database
-- **OpenAI API** - AI-powered recommendations and chatbot
+- **Google Gemini API** - AI-powered recommendations and chatbot
 - **JWT** - Authentication
 - **Pydantic** - Data validation
 
@@ -28,7 +28,7 @@ FastAPI backend for the EduPathAI career guidance application with AI-powered re
 
 - Python 3.9+
 - MySQL 8.0+
-- OpenAI API key
+- Google AI Studio API key
 
 ### 1. Install Dependencies
 
@@ -59,18 +59,13 @@ Edit `.env` with your settings:
 # Database Configuration
 DATABASE_URL=mysql+pymysql://your_username:your_password@localhost:3306/edupath
 
-# Security (generate a secure random key)
-run key.py to generate your key 
+# Security (generate the key with: python key.py)
 SECRET_KEY=your-secret-key-here-use-openssl-rand-hex-32
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 
-get your api jkey from google ai studio 
-GOOGLE_API_KEY = xxxx
-
-
-# CORS Origins
-CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+# Google AI Studio key: https://aistudio.google.com/apikey
+GOOGLE_API_KEY=your-key
 
 # Environment
 ENVIRONMENT=development
@@ -197,7 +192,7 @@ backend/
 │   ├── models/          # SQLAlchemy models
 │   ├── schemas/         # Pydantic schemas
 │   └── services/
-│       └── ai_service.py  # AI/OpenAI integration
+│       └── ai_service.py  # Gemini and TF-IDF matching
 ├── main.py              # FastAPI app
 ├── requirements.txt     # Dependencies
 ├── alembic.ini         # Alembic config
@@ -231,9 +226,9 @@ Test endpoints using the Swagger UI at `/docs` or use tools like:
 - Ensure database exists
 - Verify user permissions
 
-### OpenAI API Errors
+### Gemini API Errors
 
-- Check OPENAI_API_KEY is valid
+- Check GOOGLE_API_KEY is valid
 - Verify API quota/billing
 - Check internet connection
 
